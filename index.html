@@ -106,7 +106,7 @@ table{width:100%;border-collapse:collapse;font-size:14px}td,th{text-align:left;p
 <script>
 {
 /* ============ utilidades ============ */
-const VERSAO='1.0.1';
+const VERSAO='1.0.2';
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const pad=n=>String(n).padStart(2,'0');
@@ -328,8 +328,7 @@ const FUTURO=[['MUSIC OFFICE','Gestão da carreira (PALCO 360)'],['MUSIC BOOKING
 V.inicio=()=>`<h2>O que vamos gravar?</h2>
   <div class="grid" style="margin-bottom:12px">
     <button class="tile r1" onclick="A.ir('gravar-audio')">${ICON.mic}<b>Gravar áudio</b><span>WAV sem compressão, da mesa ou do microfone</span></button>
-    <button class="tile r2" onclick="A.ir('gravar-video')">${ICON.cam}<b>Gravar vídeo</b><span>Câmera com o microfone do celular</span></button>
-    <button class="tile r3" onclick="A.ir('gravar-av')">${ICON.av}<b>Gravar áudio e vídeo</b><span>Câmera + fonte escolhida (mesa) + WAV master</span></button>
+    <button class="tile r3" onclick="A.ir('gravar-av')">${ICON.av}<b>Gravar áudio e vídeo</b><span>Câmera + mesa ou microfone + WAV master separado</span></button>
   </div>
   <div class="grid" style="margin-bottom:20px">
     <button class="tile" onclick="A.ir('gravacoes')"><b>Minhas gravações</b><span>Ouvir, assistir, exportar, compartilhar</span></button>
@@ -357,7 +356,7 @@ const recView=modo=>()=>`<h2>${TIT[modo]}</h2>
     <p class="note">Para ouvir enquanto grava, use fone na saída de fone da mesa (retorno sem atraso). Ajuste o ganho na mesa até o pico ficar entre −12 e −6 dBFS.</p>
     ${modo==='av'?'<p class="note">Este modo salva dois arquivos ligados: o vídeo (com áudio) e um WAV master da mesma fonte, para mixar ou trocar o áudio depois.</p>':''}
   </div></div>`;
-V['gravar-audio']=recView('audio');V['gravar-video']=recView('video');V['gravar-av']=recView('av');
+V['gravar-audio']=recView('audio');V['gravar-av']=recView('av');
 
 let aba='audio';
 V.gravacoes=()=>`<h2>Minhas gravações</h2><div id="lista"><p class="note">Carregando…</p></div>`;
@@ -400,7 +399,7 @@ V['cfg-camera']=()=>`<h2>Configurações de câmera</h2><div class="card">
   <p class="note">O navegador entrega a resolução mais próxima que a câmera liberar. A resolução real aparece na tela de gravação e em cada arquivo.</p>
 </div>`;
 
-const TESTES=[['A','Gravar áudio com o microfone interno'],['B','Conectar a Yamaha AG06 via OTG e verificar o reconhecimento'],['C','Gravar áudio com a AG06 como fonte'],['D','Gravar vídeo com a câmera do celular'],['E','Gravar vídeo com áudio vindo da AG06'],['F','Reproduzir todos os arquivos gerados'],['G','Exportar e abrir em outros apps (WhatsApp, galeria, editor)'],['H','Sincronia, latência, ruído e estabilidade (gravação longa)']];
+const TESTES=[['A','Gravar áudio com o microfone interno'],['B','Conectar a Yamaha AG06 via OTG e verificar o reconhecimento'],['C','Gravar áudio com a AG06 como fonte'],['D','Gravar vídeo com a câmera (Gravar áudio e vídeo, microfone do celular)'],['E','Gravar vídeo com áudio vindo da AG06'],['F','Reproduzir todos os arquivos gerados'],['G','Exportar e abrir em outros apps (WhatsApp, galeria, editor)'],['H','Sincronia, latência, ruído e estabilidade (gravação longa)']];
 V.teste=()=>{const t=LS.get('mls360_testes',{});return`<h2>Teste de equipamentos</h2>
   <div class="card"><h3>1. Diagnóstico automático</h3><p class="note">Confere navegador, recursos de gravação, formatos e armazenamento. Pede permissão de microfone e câmera para listar os dispositivos.</p>
   <div class="acts"><button class="btn" onclick="A.diag()">Rodar diagnóstico</button></div><div id="diagOut" class="scroll" style="margin-top:10px"></div></div>
@@ -413,7 +412,7 @@ V.teste=()=>{const t=LS.get('mls360_testes',{});return`<h2>Teste de equipamentos
   <div class="card"><h3>4. Relatório para enviar</h3><div class="acts" style="margin-top:0"><button class="btn cy" onclick="A.relatorio()">Gerar relatório</button></div><label for="relTxt">Relatório</label><textarea id="relTxt" readonly placeholder="Toque em Gerar relatório"></textarea><div class="acts"><button class="btn g" onclick="A.copiarRel()">Copiar</button><button class="btn g" onclick="A.compartilharRel()">Compartilhar</button></div></div>`};
 
 /* ============ navegação ============ */
-const RECVIEWS={'gravar-audio':'audio','gravar-video':'video','gravar-av':'av'};
+const RECVIEWS={'gravar-audio':'audio','gravar-av':'av'};
 function render(){
   const v=V[view]?view:'inicio';$('#back').hidden=v==='inicio';
   $('#app').innerHTML=V[v]();
@@ -423,7 +422,7 @@ function render(){
   if(RECVIEWS[v])A.ativar(RECVIEWS[v]);
 }
 function navegar(){
-  const alvo=(location.hash||'#inicio').slice(1);
+  let alvo=(location.hash||'#inicio').slice(1);if(alvo==='gravar-video'){alvo='gravar-av';history.replaceState(null,'','#gravar-av')}
   if(REC&&alvo!==view){history.replaceState(null,'','#'+view);modal(`<h3>Gravação em andamento</h3><p>Pare a gravação antes de sair desta tela.</p><div class="acts"><button class="btn" onclick="A.rec()">Parar e salvar</button><button class="btn g" onclick="A.fechar()">Continuar gravando</button></div>`);return}
   if(RECVIEWS[view]&&alvo!==view)pararStream();
   view=alvo;render();window.scrollTo(0,0);
