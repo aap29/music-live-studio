@@ -58,6 +58,8 @@ textarea{min-height:260px;font:14px/1.45 ui-monospace,Menlo,monospace}
 .preview{position:relative;background:#000;border-radius:18px;overflow:hidden;aspect-ratio:16/9;display:grid;place-items:center;color:var(--mut);border:1px solid var(--line)}
 .preview video{width:100%;height:100%;object-fit:contain}
 .preview video.espelho{transform:scaleX(-1)}
+.pvmsg{position:absolute;left:10px;right:10px;bottom:10px;padding:6px 10px;border-radius:10px;background:rgba(0,0,0,.65);color:#fff;font-size:13px;text-align:center}
+.pvtap{position:absolute;inset:0;display:grid;place-items:center;background:rgba(0,0,0,.55);color:#fff;font:700 20px Inter,sans-serif;border:0;cursor:pointer;width:100%}
 .erro{border-radius:14px;padding:12px 14px;margin-top:12px;background:rgba(255,107,125,.12);border:1px solid rgba(255,107,125,.4);font-size:14px}
 .preview.audio{aspect-ratio:auto;min-height:150px;background:linear-gradient(180deg,#1a0f2c,#0d0717)}
 .timer{font:700 clamp(56px,14vw,88px)/1 "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums;text-align:center}
@@ -97,7 +99,7 @@ table{width:100%;border-collapse:collapse;font-size:14px}td,th{text-align:left;p
 <header class="top">
   <button class="btn s g" id="back" hidden onclick="A.voltar()" aria-label="Voltar para o início">Voltar</button>
   <span class="led" aria-hidden="true"></span>
-  <div class="brand"><b>MUSIC LIVE STUDIO 360°</b><small>Nome provisório · Fase 1: gravação</small></div>
+  <div class="brand"><b>MUSIC LIVE STUDIO 360°</b><small>Nome provisório · Fase 1: gravação · <span id="ver"></span></small></div>
 </header>
 <main id="app"></main>
 <div id="modal" role="dialog" aria-modal="true"><div class="box" id="mbox"></div></div>
@@ -106,7 +108,7 @@ table{width:100%;border-collapse:collapse;font-size:14px}td,th{text-align:left;p
 <script>
 {
 /* ============ utilidades ============ */
-const VERSAO='1.0.2';
+const VERSAO='1.0.3';
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const pad=n=>String(n).padStart(2,'0');
@@ -322,6 +324,38 @@ async function parar(){
 }
 const procTxt=st=>`eco ${st.echoCancellation?'ligado':'desligado'} · ruído ${st.noiseSuppression?'ligado':'desligado'} · ganho auto ${st.autoGainControl?'ligado':'desligado'}`;
 
+/* ============ prévia da câmera ============ */
+async function mostrarPreview(s,vt,modo,tentativa){
+  const pv=$('#pv');if(!pv)return;
+  const msg=t=>{let m=pv.querySelector('.pvmsg');if(!m){m=document.createElement('div');m.className='pvmsg';pv.appendChild(m)}m.textContent=t};
+  pv.innerHTML='';const v=document.createElement('video');
+  v.muted=true;v.defaultMuted=true;v.playsInline=true;v.autoplay=true;
+  v.setAttribute('playsinline','');v.setAttribute('webkit-playsinline','');v.setAttribute('muted','');v.setAttribute('autoplay','');
+  if((vt.getSettings().facingMode||cfg.video.facing)==='user')v.className='espelho';
+  pv.appendChild(v);msg('Câmera: abrindo a imagem…');
+  v.srcObject=s;
+  const tocar=async()=>{try{await v.play();return true}catch(e){return e}};
+  let r=await tocar();
+  if(r!==true){
+    msg('O navegador pediu um toque para mostrar a câmera.');
+    const bt=document.createElement('button');bt.className='pvtap';bt.textContent='Toque aqui para mostrar a câmera';
+    bt.onclick=async()=>{const x=await tocar();if(x===true){bt.remove();checar()}else msg('Não mostrou a imagem: '+(x.name||x))};pv.appendChild(bt);
+  }
+  const checar=()=>setTimeout(async()=>{
+    if(!$('#pv')||!v.isConnected)return;
+    if(v.videoWidth>0){msg('Câmera ok · '+v.videoWidth+'×'+v.videoHeight+' · '+(vt.getSettings().facingMode==='user'?'frontal':vt.getSettings().facingMode==='environment'?'traseira':'câmera')+(vt.label?' ('+vt.label+')':''));setTimeout(()=>{const m=pv.querySelector('.pvmsg');if(m&&!REC)m.style.opacity='.6'},2500);return}
+    if(vt.readyState==='ended'||vt.muted){msg('A câmera não está enviando imagem (estado: '+vt.readyState+(vt.muted?', sem quadros':'')+'). Tentando de novo…')}
+    if(!tentativa){ // segunda tentativa: câmera sem exigências de resolução
+      try{pararStream();const s2=await navigator.mediaDevices.getUserMedia({video:{facingMode:cfg.video.facing},audio:modo==='audio'?false:(modo==='video'?true:audioConstraints(true))});STREAM=s2;MED=medidor(s2.getAudioTracks()[0]);mostrarPreview(s2,s2.getVideoTracks()[0],modo,1)}
+      catch(e){msg('Falhou ao reabrir a câmera: '+e.name+' — '+e.message)}
+    }else if(tentativa===1){
+      try{pararStream();const s3=await navigator.mediaDevices.getUserMedia({video:true,audio:modo==='audio'?false:audioConstraints(false)});STREAM=s3;MED=medidor(s3.getAudioTracks()[0]);mostrarPreview(s3,s3.getVideoTracks()[0],modo,2)}
+      catch(e){msg('Falhou ao reabrir a câmera: '+e.name+' — '+e.message)}
+    }else msg('A câmera abriu, mas não chegou imagem. Feche outros apps que usam a câmera, toque em Trocar câmera ou reabra o app pelo Chrome.');
+  },3500);
+  if(r===true)checar();
+}
+
 /* ============ telas ============ */
 const V={};
 const FUTURO=[['MUSIC OFFICE','Gestão da carreira (PALCO 360)'],['MUSIC BOOKING','Pedidos de orçamento'],['MUSIC LAB 360°','Produção musical'],['Afinador',''],['Metrônomo',''],['Editor multipista',''],['Separação de instrumentos',''],['Cifras',''],['Estúdio colaborativo',''],['Teleprompter',''],['Cenas e transmissões ao vivo',''],['Licenças e assinaturas','']];
@@ -453,7 +487,7 @@ window.A={
     if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)return toast('Este navegador não libera câmera/microfone. Abra pelo Chrome, no endereço https.');
     const b=$('#ativar');b.disabled=true;b.textContent='Ativando…';
     try{const s=await abrirFonte(modo);const at=s.getAudioTracks()[0],vt=s.getVideoTracks()[0];
-      if(vt){const v=document.createElement('video');v.muted=true;v.playsInline=true;v.autoplay=true;v.setAttribute('playsinline','');v.setAttribute('muted','');if((vt.getSettings().facingMode||cfg.video.facing)==='user')v.className='espelho';v.srcObject=s;$('#pv').innerHTML='';$('#pv').appendChild(v);v.play().catch(()=>{})}
+      if(vt)await mostrarPreview(s,vt,modo);
       const ce=$('#camErro');if(ce)ce.hidden=true;const tc=$('#trocaCam');if(tc)tc.hidden=!vt;
       const as=at?at.getSettings():{},vs=vt?vt.getSettings():{};
       $('#fonteInfo').innerHTML=`Fonte de áudio: <b>${esc(at?at.label:'nenhuma')}</b><br>${at?`${as.sampleRate?(as.sampleRate/1000).toFixed(1)+' kHz · ':''}${as.channelCount?as.channelCount+' canal(is) · ':''}${procTxt(as)}`:''}${vt?`<br>Câmera: <b>${vs.width}×${vs.height}</b> a ${Math.round(vs.frameRate||0)} fps · formato ${esc(fmtDe(pickMime()))}`:''}`;
@@ -548,6 +582,7 @@ async function gerarRelatorio(){
 $('#modal').addEventListener('click',e=>{if(e.target.id==='modal'&&!REC)fechar()});
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 view=(location.hash||'#inicio').slice(1);if(!V[view])view='inicio';
+$('#ver').textContent='v'+VERSAO;
 render();
 recuperar().catch(e=>console.error(e));
 }
