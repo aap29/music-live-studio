@@ -2,7 +2,7 @@
    Com internet: busca a versão mais nova e guarda uma cópia.
    Sem internet: abre a última cópia guardada.
    As gravações ficam no aparelho (IndexedDB) e nunca passam por aqui. */
-var CACHE = 'mls360-v1-0-0';
+var CACHE = 'mls360-v1-0-1';
 var ARQUIVOS = ['./', 'index.html', 'manifest.webmanifest', 'lame.min.js', 'icone-192.png', 'icone-512.png', 'icone-maskable-512.png'];
 
 self.addEventListener('install', function (e) {

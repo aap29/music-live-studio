@@ -15,6 +15,7 @@
    Visual: mesa de som no escuro — fundo ameixa, LED vermelho de REC, medidor ciano, marca magenta. */
 :root{color-scheme:dark;--bg:#140b22;--bg2:#1d1130;--panel:#21143a;--line:rgba(255,255,255,.12);--ink:#f6f1ff;--mut:#b7a9d3;--rec:#ff3b3b;--cy:#2ee6d6;--mag:#ff2d95;--amb:#ffc23a;--ok:#3ee08f;--bad:#ff6b7d}
 *{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
 html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
 body{background:radial-gradient(900px 500px at 85% -10%,#3b1257 0,transparent 60%),var(--bg);min-height:100vh;padding-bottom:env(safe-area-inset-bottom)}
 h1,h2,h3{font-family:"Barlow Condensed",Inter,sans-serif;font-weight:700;letter-spacing:.3px;line-height:1.05;margin:0 0 10px}
@@ -56,6 +57,8 @@ textarea{min-height:260px;font:14px/1.45 ui-monospace,Menlo,monospace}
 @media(max-width:760px){.rec-wrap{grid-template-columns:minmax(0,1fr)}}
 .preview{position:relative;background:#000;border-radius:18px;overflow:hidden;aspect-ratio:16/9;display:grid;place-items:center;color:var(--mut);border:1px solid var(--line)}
 .preview video{width:100%;height:100%;object-fit:contain}
+.preview video.espelho{transform:scaleX(-1)}
+.erro{border-radius:14px;padding:12px 14px;margin-top:12px;background:rgba(255,107,125,.12);border:1px solid rgba(255,107,125,.4);font-size:14px}
 .preview.audio{aspect-ratio:auto;min-height:150px;background:linear-gradient(180deg,#1a0f2c,#0d0717)}
 .timer{font:700 clamp(56px,14vw,88px)/1 "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums;text-align:center}
 .timer.on{color:var(--rec)}
@@ -103,7 +106,7 @@ table{width:100%;border-collapse:collapse;font-size:14px}td,th{text-align:left;p
 <script>
 {
 /* ============ utilidades ============ */
-const VERSAO='1.0.0';
+const VERSAO='1.0.1';
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const pad=n=>String(n).padStart(2,'0');
@@ -269,8 +272,13 @@ async function abrirFonte(modo){
   pararStream();
   const precisaVideo=modo!=='audio',externa=modo!=='video';
   const audio=modo==='video'?{echoCancellation:cfg.audio.ec,noiseSuppression:cfg.audio.ns,autoGainControl:cfg.audio.agc}:audioConstraints(true);
-  try{STREAM=await navigator.mediaDevices.getUserMedia({audio,video:precisaVideo?videoConstraints():false})}
-  catch(e){if(externa&&cfg.audio.deviceId&&(e.name==='OverconstrainedError'||e.name==='NotFoundError')){toast('Fonte de áudio escolhida não encontrada. Usando a padrão.');STREAM=await navigator.mediaDevices.getUserMedia({audio:audioConstraints(false),video:precisaVideo?videoConstraints():false})}else throw e}
+  const gum=(a,v)=>navigator.mediaDevices.getUserMedia({audio:a,video:v});
+  const vSimples=()=>({facingMode:cfg.video.facing});
+  try{STREAM=await gum(audio,precisaVideo?videoConstraints():false)}
+  catch(e){
+    if(externa&&cfg.audio.deviceId&&(e.name==='OverconstrainedError'||e.name==='NotFoundError')){toast('Fonte de áudio escolhida não encontrada. Usando a padrão.');try{STREAM=await gum(audioConstraints(false),precisaVideo?videoConstraints():false)}catch(e2){if(!precisaVideo)throw e2;STREAM=await gum(audioConstraints(false),vSimples())}}
+    else if(precisaVideo&&['OverconstrainedError','NotReadableError','AbortError','TypeError'].includes(e.name)){try{STREAM=await gum(audio,vSimples())}catch(e2){STREAM=await gum(audio,true)}}
+    else throw e}
   if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
   MED=medidor(STREAM.getAudioTracks()[0]);
   return STREAM;
@@ -341,7 +349,9 @@ const recView=modo=>()=>`<h2>${TIT[modo]}</h2>
     <div class="info" id="fonteInfo">${modo==='video'?'Áudio: microfone padrão do celular.':'Fonte: <b>'+esc(cfg.audio.label||'padrão do sistema')+'</b>'}</div>
   </div><div class="card">
     <div class="timer" id="tm">0:00</div>
-    <button class="btn" id="ativar" style="width:100%;margin-top:12px" onclick="A.ativar('${modo}')">Ativar ${modo==='audio'?'microfone':'câmera e microfone'}</button>
+    <button class="btn" id="ativar" style="width:100%;margin-top:12px" onclick="A.ativar('${modo}')">Ativando ${modo==='audio'?'microfone':'câmera e microfone'}…</button>
+    ${modo!=='audio'?`<button class="btn g" id="trocaCam" hidden style="width:100%;margin-top:8px" onclick="A.trocarCam('${modo}')">Trocar câmera (frontal / traseira)</button>`:''}
+    <div class="erro" id="camErro" hidden></div>
     <button class="recbtn" id="recBtn" hidden onclick="A.rec('${modo}')" aria-label="Iniciar gravação">REC</button>
     <p class="note" id="recNote">O app pede permissão de ${modo==='audio'?'microfone':'câmera e microfone'} só para gravar. Nada sai do aparelho.</p>
     <p class="note">Para ouvir enquanto grava, use fone na saída de fone da mesa (retorno sem atraso). Ajuste o ganho na mesa até o pico ficar entre −12 e −6 dBFS.</p>
@@ -410,6 +420,7 @@ function render(){
   if(v==='gravacoes')montarLista();
   if(v==='cfg-audio')A.listarFontes(true);
   if(v==='teste')preencherFontes('#tDev',true);
+  if(RECVIEWS[v])A.ativar(RECVIEWS[v]);
 }
 function navegar(){
   const alvo=(location.hash||'#inicio').slice(1);
@@ -443,11 +454,16 @@ window.A={
     if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)return toast('Este navegador não libera câmera/microfone. Abra pelo Chrome, no endereço https.');
     const b=$('#ativar');b.disabled=true;b.textContent='Ativando…';
     try{const s=await abrirFonte(modo);const at=s.getAudioTracks()[0],vt=s.getVideoTracks()[0];
-      if(vt){const v=document.createElement('video');v.muted=true;v.playsInline=true;v.autoplay=true;v.srcObject=s;$('#pv').innerHTML='';$('#pv').appendChild(v);v.play().catch(()=>{})}
+      if(vt){const v=document.createElement('video');v.muted=true;v.playsInline=true;v.autoplay=true;v.setAttribute('playsinline','');v.setAttribute('muted','');if((vt.getSettings().facingMode||cfg.video.facing)==='user')v.className='espelho';v.srcObject=s;$('#pv').innerHTML='';$('#pv').appendChild(v);v.play().catch(()=>{})}
+      const ce=$('#camErro');if(ce)ce.hidden=true;const tc=$('#trocaCam');if(tc)tc.hidden=!vt;
       const as=at?at.getSettings():{},vs=vt?vt.getSettings():{};
       $('#fonteInfo').innerHTML=`Fonte de áudio: <b>${esc(at?at.label:'nenhuma')}</b><br>${at?`${as.sampleRate?(as.sampleRate/1000).toFixed(1)+' kHz · ':''}${as.channelCount?as.channelCount+' canal(is) · ':''}${procTxt(as)}`:''}${vt?`<br>Câmera: <b>${vs.width}×${vs.height}</b> a ${Math.round(vs.frameRate||0)} fps · formato ${esc(fmtDe(pickMime()))}`:''}`;
       b.hidden=true;$('#recBtn').hidden=false;$('#recNote').textContent='Confira o nível e toque em REC.';
-    }catch(e){b.disabled=false;b.textContent='Tentar de novo';toast(e.name==='NotAllowedError'?'Permissão negada. Libere nas configurações do navegador.':'Não foi possível abrir: '+(e.message||e.name))}
+    }catch(e){b.hidden=false;b.disabled=false;b.textContent='Tentar de novo';const ce=$('#camErro');
+      const msg=e.name==='NotAllowedError'?'A permissão foi negada. Toque no cadeado ao lado do endereço (ou em ⋮ → Configurações do site), libere Câmera e Microfone e toque em Tentar de novo.':e.name==='NotFoundError'?'Nenhuma câmera ou microfone encontrado neste aparelho.':e.name==='NotReadableError'?'A câmera está sendo usada por outro app. Feche o outro app (ou a câmera do sistema) e toque em Tentar de novo.':'Não foi possível abrir a câmera.';
+      if(ce){ce.hidden=false;ce.innerHTML=esc(msg)+'<br><small class="note">Código técnico: '+esc(e.name+(e.message?' — '+e.message:''))+'</small>'}else toast(msg)}
+  },
+  async trocarCam(modo){if(REC)return toast('Pare a gravação para trocar de câmera');cfg.video.facing=cfg.video.facing==='user'?'environment':'user';saveCfg();toast(cfg.video.facing==='user'?'Câmera frontal':'Câmera traseira');await A.ativar(modo)
   },
   async rec(modo){
     if(REC){fechar();const salvos=await parar();const b=$('#recBtn');if(b){b.disabled=false;b.classList.remove('on');b.textContent='REC';b.setAttribute('aria-label','Iniciar gravação')}$('#tm')&&$('#tm').classList.remove('on');
