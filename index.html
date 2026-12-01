@@ -74,6 +74,31 @@ textarea{min-height:260px;font:14px/1.45 ui-monospace,Menlo,monospace}
 .recbtn.on{border-radius:28px;background:#fff;color:var(--rec)}
 .recbtn:disabled{opacity:.4}
 .info{font-size:14px;color:var(--mut)}
+.tools{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:12px}
+.tool{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:66px;padding:8px 2px;border-radius:14px;border:1px solid var(--line);background:rgba(255,255,255,.06);color:var(--ink);font:600 12px Inter,sans-serif;cursor:pointer}
+.tool svg{width:24px;height:24px}
+.tool.on{background:var(--mag);border-color:transparent}
+.tool.run::after{content:'';position:absolute;top:6px;right:8px;width:8px;height:8px;border-radius:50%;background:var(--ok)}
+.tool:focus-visible{outline:3px solid var(--cy);outline-offset:2px}
+.gpanel{margin-top:12px;padding:12px;border-radius:14px;background:rgba(0,0,0,.28);border:1px solid var(--line)}
+.gpanel h4{margin:0 0 8px;font:700 20px "Barlow Condensed",sans-serif}
+.gpanel label{margin:8px 0 2px}
+.gpanel input[type=range]{min-height:36px;padding:0;accent-color:var(--mag);background:none;border:0}
+.perfil{display:block;width:100%;text-align:left;padding:10px 12px;margin-bottom:6px;border-radius:12px;border:1px solid var(--line);background:transparent;color:var(--ink);cursor:pointer;font:600 15px Inter,sans-serif}
+.perfil small{display:block;color:var(--mut);font-weight:400;font-size:13px}
+.perfil.on{border-color:var(--cy);background:rgba(46,230,214,.12)}
+.tuner{text-align:center}.tuner .nota{font:700 68px/1 "Barlow Condensed",sans-serif}
+.cbar{position:relative;height:16px;border-radius:8px;background:linear-gradient(90deg,rgba(255,59,59,.35),rgba(62,224,143,.45) 45% 55%,rgba(255,59,59,.35));margin:10px 0}
+.cbar::after{content:'';position:absolute;left:calc(50% - 1px);top:-4px;bottom:-4px;width:2px;background:#fff}
+.cbar i{position:absolute;top:-6px;width:6px;height:28px;border-radius:3px;background:var(--cy);left:50%;transform:translateX(-50%);transition:left 90ms linear}
+.mdots{display:flex;gap:10px;justify-content:center;margin:10px 0}.mdots i{width:20px;height:20px;border-radius:50%;background:rgba(255,255,255,.12)}.mdots i.on{background:var(--amb)}.mdots i.on.f{background:var(--rec)}
+.row2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
+.pvwrap{position:relative}
+.tp{position:absolute;inset:0;border-radius:18px;overflow:hidden;cursor:pointer}
+.tp .fundo{position:absolute;inset:0}
+.tp .guia{position:absolute;left:0;right:0;top:35%;height:2px;background:rgba(255,45,149,.55)}
+.tp .txt{position:absolute;left:6%;right:6%;top:0;color:#fff;font-weight:700;line-height:1.35;white-space:pre-wrap;text-shadow:0 2px 8px rgba(0,0,0,.95);will-change:transform}
+.aviso{margin-top:6px;padding:8px 10px;border-radius:10px;background:rgba(255,194,58,.12);border:1px solid rgba(255,194,58,.35);color:var(--ink);font-size:13px}
 .info b{color:var(--ink);font-weight:600}
 /* lista */
 .tabs{display:flex;gap:8px;margin-bottom:12px}
@@ -99,7 +124,7 @@ table{width:100%;border-collapse:collapse;font-size:14px}td,th{text-align:left;p
 <header class="top">
   <button class="btn s g" id="back" hidden onclick="A.voltar()" aria-label="Voltar para o início">Voltar</button>
   <span class="led" aria-hidden="true"></span>
-  <div class="brand"><b>MUSIC LIVE STUDIO 360°</b><small>Nome provisório · Fase 1: gravação · <span id="ver"></span></small></div>
+  <div class="brand"><b>MUSIC LIVE STUDIO 360°</b><small>Nome provisório · Fase 2 · <span id="ver"></span></small></div>
 </header>
 <main id="app"></main>
 <div id="modal" role="dialog" aria-modal="true"><div class="box" id="mbox"></div></div>
@@ -108,7 +133,7 @@ table{width:100%;border-collapse:collapse;font-size:14px}td,th{text-align:left;p
 <script>
 {
 /* ============ utilidades ============ */
-const VERSAO='1.0.3';
+const VERSAO='1.1.0';
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const pad=n=>String(n).padStart(2,'0');
@@ -127,7 +152,7 @@ const ICON={
 };
 
 /* ============ configurações ============ */
-const CFG0={audio:{deviceId:'',label:'',ec:false,ns:false,agc:false,ch:2,bits:24,sr:48000,kbps:192},video:{facing:'environment',res:'1080',fps:30,fmt:'mp4',q:'alta'}};
+const CFG0={audio:{perfil:'sopro',deviceId:'',label:'',ec:false,ns:false,agc:false,ch:2,bits:24,sr:48000,kbps:192},video:{facing:'environment',res:'1080',fps:30,fmt:'mp4',q:'alta'}};
 let cfg=LS.get('mls360_cfg',null)||JSON.parse(JSON.stringify(CFG0));
 cfg.audio=Object.assign({},CFG0.audio,cfg.audio);cfg.video=Object.assign({},CFG0.video,cfg.video);
 const saveCfg=()=>LS.set('mls360_cfg',cfg);
@@ -281,6 +306,8 @@ async function abrirFonte(modo){
     if(externa&&cfg.audio.deviceId&&(e.name==='OverconstrainedError'||e.name==='NotFoundError')){toast('Fonte de áudio escolhida não encontrada. Usando a padrão.');try{STREAM=await gum(audioConstraints(false),precisaVideo?videoConstraints():false)}catch(e2){if(!precisaVideo)throw e2;STREAM=await gum(audioConstraints(false),vSimples())}}
     else if(precisaVideo&&['OverconstrainedError','NotReadableError','AbortError','TypeError'].includes(e.name)){try{STREAM=await gum(audio,vSimples())}catch(e2){STREAM=await gum(audio,true)}}
     else throw e}
+  const atk=STREAM.getAudioTracks()[0];
+  if(atk&&atk.applyConstraints){try{await atk.applyConstraints({echoCancellation:cfg.audio.ec,noiseSuppression:cfg.audio.ns,autoGainControl:cfg.audio.agc})}catch(e){}}
   if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
   MED=medidor(STREAM.getAudioTracks()[0]);
   return STREAM;
@@ -303,7 +330,7 @@ document.addEventListener('visibilitychange',()=>{if(REC&&document.visibilitySta
 async function iniciar(modo){
   const s=STREAM;if(!s)return;
   const at=s.getAudioTracks()[0],nome=({audio:'Áudio',video:'Vídeo',av:'Áudio e vídeo'})[modo]+' '+fdata(Date.now());
-  const base=()=>({criado:Date.now(),status:'gravando',duracao:0,tamanho:0,fonte:at?at.label:'',proc:at?procTxt(at.getSettings()):''});
+  const base=()=>({perfil:(PERFIS[cfg.audio.perfil]||{}).n||'',criado:Date.now(),status:'gravando',duracao:0,tamanho:0,fonte:at?at.label:'',proc:at?procTxt(at.getSettings()):''});
   REC={modo,t0:Date.now(),partes:[]};
   try{
     if(modo==='audio'){REC.partes.push(await gravadorWav(at,{...base(),id:uid(),nome,tipo:'audio',modo}))}
@@ -311,11 +338,12 @@ async function iniciar(modo){
       if(modo==='av'&&at){const am={...base(),id:uid(),nome:nome+' — áudio master',tipo:'audio',modo:'av',par:vm.id};vm.par=am.id;REC.partes.push(await gravadorWav(at,am))}
       REC.partes.push(await gravadorVideo(s,vm))}
   }catch(e){for(const p of REC.partes)try{await p.parar()}catch(x){}REC=null;throw e}
+  ferrComRec(true);
   pedirWake();
   REC.tick=setInterval(()=>{const t=$('#tm');if(t)t.textContent=fdur((Date.now()-REC.t0)/1000)},250);
 }
 async function parar(){
-  if(!REC)return;const r=REC;REC=null;clearInterval(r.tick);
+  if(!REC)return;const r=REC;REC=null;clearInterval(r.tick);ferrComRec(false);
   const b=$('#recBtn');if(b){b.disabled=true;b.textContent='Salvando'}
   const salvos=[];for(const p of r.partes){try{const m=await p.parar();await finalizar(m.id,'ok');salvos.push(m)}catch(e){toast('Erro ao salvar: '+e.message)}}
   try{if(wake){await wake.release();wake=null}}catch(e){}
@@ -356,6 +384,122 @@ async function mostrarPreview(s,vt,modo,tentativa){
   if(r===true)checar();
 }
 
+/* ============ Fase 2: comandos da tela de gravação ============ */
+const SV=p=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
+const FERR=[
+ ['camera','Câmera',SV('<path d="M3 8h3l2-3h8l2 3h3v11H3z"/><path d="M9 13.5a3 3 0 0 1 5-2.2M15 12.5a3 3 0 0 1-5 2.2"/>'),1],
+ ['imagem','Imagem',SV('<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 16l5-5 4 4 3-3 6 6"/><circle cx="16" cy="9" r="1.5"/>'),1],
+ ['som','Som',SV('<path d="M4 10v4M8 7v10M12 4v16M16 8v8M20 11v2"/>')],
+ ['afinador','Afinador',SV('<path d="M12 21v-6M8 3v6a4 4 0 0 0 8 0V3"/>')],
+ ['metronomo','Metrônomo',SV('<path d="M8 21h8l-2.5-17h-3z"/><path d="M12 15l5-8"/>')],
+ ['teleprompter','Teleprompter',SV('<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/>')],
+ ['playback','Playback',SV('<circle cx="12" cy="12" r="9"/><path d="M10 8.5v7l6-3.5z"/>')],
+ ['ajuda','Ajuda',SV('<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14M12 17.5v.01"/>')]
+];
+const PERFIS={
+ sopro:{n:'Sax / sopro',d:'Sem supressão de ruído: som natural e completo do instrumento.',ns:false},
+ cordas:{n:'Violão / cordas',d:'Sem supressão: preserva o ataque das cordas e os harmônicos.',ns:false},
+ teclas:{n:'Piano / teclado',d:'Sem supressão: graves e agudos completos.',ns:false},
+ voz:{n:'Voz (fala ou canto solo)',d:'Limpa o ruído do ambiente para a voz ficar em destaque e com mais detalhe.',ns:true},
+ vozinst:{n:'Voz + instrumento',d:'Sem supressão, para não apagar o instrumento. Para limpar só a voz, grave voz e instrumento em faixas separadas (Estúdio, próxima fase).',ns:false}
+};
+let GAV=null;
+const F2=LS.get('mls360_f2',{});
+const f2save=()=>LS.set('mls360_f2',F2);
+const TP=Object.assign({txt:'Cole ou escreva aqui o seu roteiro ou a letra da música.\n\nToque na tela para pausar ou continuar.',vel:30,tam:30,op:35,blur:0,esp:false,on:false,auto:true},F2.tp||{});TP.run=false;TP.y=0;
+const MET=Object.assign({bpm:80,beats:4,som:true},F2.met||{});MET.on=false;
+const TUN={transp:F2.transp||0};
+const PB={audio:null,nome:'',junto:true,vol:0.8};
+const NOTAS=['Dó','Dó♯','Ré','Mi♭','Mi','Fá','Fá♯','Sol','Lá♭','Lá','Si♭','Si'];
+function ferrStatus(){FERR.forEach(([k])=>{const b=$('#t_'+k);if(!b)return;b.classList.toggle('on',GAV===k);b.classList.toggle('run',(k==='metronomo'&&MET.on)||(k==='teleprompter'&&TP.on)||(k==='playback'&&PB.audio&&!PB.audio.paused)||(k==='afinador'&&!!TUN.ctx))})}
+function ferrParar(){tunerStop();metroStop();TP.run=false;TP.on=false;if(PB.audio)PB.audio.pause();GAV=null}
+function ferrComRec(ini){
+  if(ini){if(PB.audio&&PB.junto){PB.audio.currentTime=0;PB.audio.play().catch(()=>{})}if(TP.on&&TP.auto){tpInicio();A.tpRun(true)}}
+  else{if(PB.audio&&PB.junto)PB.audio.pause();if(TP.on&&TP.auto)TP.run=false}
+  ferrStatus();
+}
+const PANEL={};
+PANEL.som=modo=>`<h4>Perfil de som</h4>${Object.entries(PERFIS).map(([k,p])=>`<button class="perfil ${cfg.audio.perfil===k?'on':''}" onclick="A.perfil('${k}','${modo}')">${p.n}<small>${p.d}</small></button>`).join('')}<p class="note">O app pede ao Android eco, ruído e ganho automático desligados, exceto no perfil Voz. A linha abaixo da imagem mostra o que o aparelho realmente aplicou.</p>`;
+PANEL.afinador=()=>`<h4>Afinador</h4><div class="tuner"><div class="nota" id="tnNota">—</div><div id="tnInfo" class="note">Toque uma nota longa</div><div class="cbar"><i id="tnBar"></i></div><div class="note" id="tnCents">&nbsp;</div></div>
+  <label for="tnTr">Instrumento (nota mostrada)</label><select id="tnTr" onchange="A.transp(this.value)">${[[0,'Som real (piano, violão, voz)'],[9,'Sax alto / barítono (Mi♭)'],[2,'Sax tenor / soprano, clarinete, trompete (Si♭)'],[7,'Trompa (Fá)']].map(([v,n])=>`<option value="${v}" ${+TUN.transp===v?'selected':''}>${n}</option>`).join('')}</select>`;
+PANEL.metronomo=()=>`<h4>Metrônomo</h4><div class="mdots" id="mdots">${Array.from({length:MET.beats},(_,i)=>`<i class="${i?'':'f'}"></i>`).join('')}</div>
+  <label for="mBpm">Andamento: <b id="mBpmV">${MET.bpm}</b> BPM</label><input id="mBpm" type="range" min="40" max="220" value="${MET.bpm}" oninput="A.met('bpm',+this.value)">
+  <div class="row2"><div><label for="mBt">Compasso</label><select id="mBt" onchange="A.met('beats',+this.value)">${[2,3,4,6].map(b=>`<option value="${b}" ${MET.beats===b?'selected':''}>${b} tempos</option>`).join('')}</select></div>
+  <div><label for="mSom">Clique</label><select id="mSom" onchange="A.met('som',this.value==='1')"><option value="1" ${MET.som?'selected':''}>Com som</option><option value="0" ${MET.som?'':'selected'}>Só visual</option></select></div></div>
+  <div class="acts"><button class="btn" id="mBtn" onclick="A.metToggle()">${MET.on?'Parar':'Iniciar'}</button></div><p class="note">O clique com som sai pelo alto-falante e entra na gravação. Use fone ou "Só visual" ao gravar.</p>`;
+PANEL.teleprompter=()=>`<h4>Teleprompter</h4><label for="tpT">Texto</label><textarea id="tpT" style="min-height:120px;font:15px/1.4 Inter,sans-serif" oninput="A.tpSet('txt',this.value)">${esc(TP.txt)}</textarea>
+  <div class="acts" style="margin-top:6px"><button class="btn s" onclick="A.tpShow()">${TP.on?'Esconder da tela':'Mostrar na tela'}</button><button class="btn s g" onclick="A.tpRun()">Rolar / pausar</button><button class="btn s g" onclick="A.tpReset()">Voltar ao início</button></div>
+  <div class="row2"><div><label for="tpV">Velocidade</label><input id="tpV" type="range" min="5" max="120" value="${TP.vel}" oninput="A.tpSet('vel',+this.value)"></div><div><label for="tpS">Tamanho</label><input id="tpS" type="range" min="16" max="64" value="${TP.tam}" oninput="A.tpSet('tam',+this.value)"></div>
+  <div><label for="tpO">Fundo escuro</label><input id="tpO" type="range" min="0" max="85" value="${TP.op}" oninput="A.tpSet('op',+this.value)"></div><div><label for="tpB">Desfoque do fundo</label><input id="tpB" type="range" min="0" max="12" value="${TP.blur}" oninput="A.tpSet('blur',+this.value)"></div></div>
+  <div class="sw"><span>Espelhar texto</span><input type="checkbox" ${TP.esp?'checked':''} onchange="A.tpSet('esp',this.checked)" aria-label="Espelhar texto"></div>
+  <div class="sw"><span>Começar a rolar junto com o REC</span><input type="checkbox" ${TP.auto?'checked':''} onchange="A.tpSet('auto',this.checked)" aria-label="Rolar junto com o REC"></div>
+  <p class="note">O texto aparece só na tela, não entra no vídeo gravado.</p>`;
+PANEL.playback=()=>`<h4>Playback (base)</h4><label for="pbF">Escolher música ou base do aparelho</label><input id="pbF" type="file" accept="audio/*,video/*" onchange="A.pbFile(this.files[0])">
+  <p class="note" id="pbN">${PB.nome?'Carregado: <b>'+esc(PB.nome)+'</b>':'Nenhuma base carregada.'}</p>
+  <div class="acts"><button class="btn s" onclick="A.pbPlay()">Tocar / pausar</button><button class="btn s g" onclick="A.pbReset()">Do início</button></div>
+  <label for="pbV">Volume da base</label><input id="pbV" type="range" min="0" max="100" value="${Math.round(PB.vol*100)}" oninput="A.pbVol(this.value/100)">
+  <div class="sw"><span>Começar junto com o REC</span><input type="checkbox" ${PB.junto?'checked':''} onchange="PB.junto=this.checked" aria-label="Começar junto com o REC"></div>
+  <p class="note">Com fone, a base não entra na gravação. Pelo alto-falante, ela entra junto (útil para tocar com a base na rua).</p>`;
+PANEL.ajuda=()=>`<h4>Dicas rápidas</h4><ul class="note" style="padding-left:18px;margin:0"><li>Ajuste o ganho na mesa até o pico ficar entre −12 e −6 dBFS. Em 0 dBFS o som estoura.</li><li>Para ouvir enquanto grava, use fone na saída da mesa (sem atraso).</li><li>Pouca luz reduz os quadros por segundo da câmera: ilumine o rosto.</li><li>Cada segundo já fica salvo no aparelho durante a gravação.</li>${'<li>"Áudio e vídeo" salva o vídeo e um WAV master separado.</li>'}</ul>`;
+PANEL.imagem=()=>{const vt=STREAM&&STREAM.getVideoTracks()[0];let caps={},st={};try{caps=vt.getCapabilities?vt.getCapabilities():{};st=vt.getSettings()}catch(e){}
+  const KEYS=[['zoom','Zoom'],['exposureCompensation','Exposição (brilho)'],['brightness','Brilho'],['contrast','Contraste'],['saturation','Saturação'],['sharpness','Nitidez'],['colorTemperature','Temperatura de cor']];
+  const ctr=KEYS.filter(([k])=>caps[k]&&typeof caps[k].max==='number'&&caps[k].max>caps[k].min).map(([k,n])=>`<label for="im_${k}">${n}</label><input id="im_${k}" type="range" min="${caps[k].min}" max="${caps[k].max}" step="${caps[k].step||((caps[k].max-caps[k].min)/100)}" value="${st[k]??caps[k].min}" oninput="A.img('${k}',+this.value)">`).join('');
+  return `<h4>Imagem</h4><div class="row2"><div><label for="imR">Resolução</label><select id="imR" onchange="A.setV('res',this.value);A.reabrir()">${[['720','720p'],['1080','1080p'],['2160','4K']].map(([v,n])=>`<option value="${v}" ${cfg.video.res===v?'selected':''}>${n}</option>`).join('')}</select></div>
+  <div><label for="imF">Quadros</label><select id="imF" onchange="A.setV('fps',+this.value);A.reabrir()">${[24,30,60].map(f=>`<option value="${f}" ${cfg.video.fps===f?'selected':''}>${f} fps</option>`).join('')}</select></div></div>
+  <label for="imQ">Qualidade do arquivo</label><select id="imQ" onchange="A.setV('q',this.value)"><option value="padrao" ${cfg.video.q==='padrao'?'selected':''}>Padrão (~6 Mbps)</option><option value="alta" ${cfg.video.q==='alta'?'selected':''}>Alta (~10 Mbps)</option><option value="maxima" ${cfg.video.q==='maxima'?'selected':''}>Máxima (~16 Mbps)</option></select>
+  ${caps.torch?`<div class="sw"><span>Lanterna</span><input type="checkbox" onchange="A.img('torch',this.checked)" aria-label="Lanterna"></div>`:''}
+  ${ctr||'<p class="note">Este aparelho não libera ajustes manuais de brilho e foco pelo navegador. Use boa iluminação de frente.</p>'}
+  <p class="note">Agora: ${st.width||'?'}×${st.height||'?'} a ${Math.round(st.frameRate||0)} fps.</p>`};
+function abrirPainel(modo){const el=$('#gavPanel');if(!el)return;el.innerHTML=GAV&&PANEL[GAV]?`<div class="gpanel">${PANEL[GAV](modo)}</div>`:'';if(GAV==='afinador')tunerStart();else tunerStop();ferrStatus()}
+/* afinador */
+function pitchACF(buf,sr){let n=buf.length,rms=0;for(let i=0;i<n;i++)rms+=buf[i]*buf[i];rms=Math.sqrt(rms/n);if(rms<0.008)return -1;
+  const minLag=Math.floor(sr/1400),maxLag=Math.min(Math.floor(sr/55),n-1);let best=-1,bestV=0,prev=1,c=new Float32Array(maxLag+2);
+  for(let lag=minLag;lag<=maxLag+1;lag++){let v=0;for(let i=0;i<n-lag;i++)v+=buf[i]*buf[i+lag];c[lag]=v}
+  let e=0;for(let i=0;i<n;i++)e+=buf[i]*buf[i];
+  for(let lag=minLag+1;lag<=maxLag;lag++){const v=c[lag]/e;if(v>0.5&&c[lag]>c[lag-1]&&c[lag]>=c[lag+1]){best=lag;bestV=v;break}}
+  if(best<0)return -1;const x1=c[best-1],x2=c[best],x3=c[best+1],a=(x1+x3-2*x2)/2,b=(x3-x1)/2;const T=a?best-b/(2*a):best;return sr/T}
+function tunerStart(){tunerStop();const t=STREAM&&STREAM.getAudioTracks()[0];if(!t)return;
+  const ctx=new AudioContext(),an=ctx.createAnalyser();an.fftSize=4096;ctx.createMediaStreamSource(new MediaStream([t])).connect(an);ctx.resume();TUN.ctx=ctx;
+  const buf=new Float32Array(2048);
+  TUN.timer=setInterval(()=>{an.getFloatTimeDomainData(buf);const f=pitchACF(buf,ctx.sampleRate),N=$('#tnNota');if(!N)return;
+    if(f<0){$('#tnInfo').textContent='Toque uma nota longa';return}
+    const midi=69+12*Math.log2(f/440),nn=Math.round(midi),cents=Math.round((midi-nn)*100),w=nn+(+TUN.transp);
+    N.textContent=NOTAS[((w%12)+12)%12];$('#tnInfo').textContent=`${f.toFixed(1)} Hz · oitava ${Math.floor(w/12)-1}`;
+    $('#tnBar').style.left=(50+cents)+'%';$('#tnCents').textContent=Math.abs(cents)<=5?'Afinado':(cents>0?`+${cents} cents (alto)`:`${cents} cents (baixo)`);
+    N.style.color=Math.abs(cents)<=5?'var(--ok)':Math.abs(cents)<=15?'var(--amb)':'var(--rec)'},90);ferrStatus()}
+function tunerStop(){if(TUN.timer)clearInterval(TUN.timer);TUN.timer=null;if(TUN.ctx){TUN.ctx.close().catch(()=>{});TUN.ctx=null}}
+/* metrônomo */
+function metroStart(){metroStop();const ctx=new AudioContext();MET.ctx=ctx;MET.beat=0;MET.next=ctx.currentTime+0.1;MET.on=true;
+  MET.timer=setInterval(()=>{while(MET.next<ctx.currentTime+0.12){const b=MET.beat%MET.beats,t=MET.next;
+    if(MET.som){const o=ctx.createOscillator(),g=ctx.createGain();o.frequency.value=b?1000:1600;g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(0.6,t+0.002);g.gain.exponentialRampToValueAtTime(0.0001,t+0.06);o.connect(g);g.connect(ctx.destination);o.start(t);o.stop(t+0.07)}
+    setTimeout(()=>{const d=document.querySelectorAll('#mdots i');d.forEach((x,i)=>x.classList.toggle('on',i===b))},Math.max(0,(t-ctx.currentTime)*1000));
+    MET.next+=60/MET.bpm;MET.beat++}},25);ctx.resume();ferrStatus()}
+function metroStop(){MET.on=false;if(MET.timer)clearInterval(MET.timer);MET.timer=null;if(MET.ctx){MET.ctx.close().catch(()=>{});MET.ctx=null}document.querySelectorAll('#mdots i').forEach(x=>x.classList.remove('on'))}
+/* teleprompter */
+function tpAplicar(){const tp=$('#tp');if(!tp)return;tp.hidden=!TP.on;const f=$('#tpF'),t=$('#tpTxt');
+  f.style.background=`rgba(0,0,0,${TP.op/100})`;f.style.backdropFilter=f.style.webkitBackdropFilter=TP.blur?`blur(${TP.blur}px)`:'none';
+  t.textContent=TP.txt;t.style.fontSize=TP.tam+'px';t.style.transform=`translateY(${TP.y}px)${TP.esp?' scaleX(-1)':''}`}
+function tpInicio(){const tp=$('#tp');TP.y=tp?tp.clientHeight*0.35:120;tpAplicar()}
+function tpLoop(ts){if(!TP.run)return;const dt=TP.last?Math.min(0.1,(ts-TP.last)/1000):0;TP.last=ts;TP.y-=TP.vel*0.9*dt;const t=$('#tpTxt');
+  if(t&&TP.y<-t.scrollHeight){TP.run=false;return}tpAplicar();requestAnimationFrame(tpLoop)}
+window.A_F2={
+  gav(k,modo){if(k==='camera')return A.trocarCam(modo);GAV=GAV===k?null:k;abrirPainel(modo)},
+  perfil(k,modo){if(REC)return toast('Pare a gravação para trocar o perfil');cfg.audio.perfil=k;cfg.audio.ns=PERFIS[k].ns;cfg.audio.ec=false;cfg.audio.agc=false;saveCfg();toast('Perfil: '+PERFIS[k].n);abrirPainel(modo);A.ativar(modo)},
+  transp(v){TUN.transp=+v;F2.transp=+v;f2save()},
+  met(k,v){MET[k]=v;F2.met={bpm:MET.bpm,beats:MET.beats,som:MET.som};f2save();if(k==='bpm')$('#mBpmV').textContent=v;if(k==='beats'){const d=$('#mdots');if(d)d.innerHTML=Array.from({length:v},(_,i)=>`<i class="${i?'':'f'}"></i>`).join('')}},
+  metToggle(){if(MET.on)metroStop();else metroStart();const b=$('#mBtn');if(b)b.textContent=MET.on?'Parar':'Iniciar';ferrStatus()},
+  tpSet(k,v){TP[k]=v;F2.tp={txt:TP.txt,vel:TP.vel,tam:TP.tam,op:TP.op,blur:TP.blur,esp:TP.esp,auto:TP.auto};f2save();tpAplicar()},
+  tpShow(){TP.on=!TP.on;if(TP.on)tpInicio();else TP.run=false;tpAplicar();abrirPainel(RECVIEWS[view])},
+  tpRun(force){if(!TP.on){TP.on=true;tpInicio()}TP.run=force===true?true:!TP.run;TP.last=0;if(TP.run)requestAnimationFrame(tpLoop);ferrStatus()},
+  tpReset(){TP.run=false;tpInicio()},
+  pbFile(f){if(!f)return;if(PB.audio){PB.audio.pause();URL.revokeObjectURL(PB.audio.src)}PB.audio=new Audio(URL.createObjectURL(f));PB.audio.volume=PB.vol;PB.nome=f.name;PB.audio.onplay=PB.audio.onpause=ferrStatus;$('#pbN').innerHTML='Carregado: <b>'+esc(f.name)+'</b>'},
+  pbPlay(){if(!PB.audio)return toast('Escolha uma base primeiro');if(PB.audio.paused)PB.audio.play().catch(e=>toast('Não tocou: '+e.message));else PB.audio.pause()},
+  pbReset(){if(PB.audio)PB.audio.currentTime=0},
+  pbVol(v){PB.vol=v;if(PB.audio)PB.audio.volume=v},
+  img(k,v){const vt=STREAM&&STREAM.getVideoTracks()[0];if(!vt)return;vt.applyConstraints({advanced:[{[k]:v}]}).catch(e=>toast('Ajuste não aceito: '+e.message))},
+  reabrir(){if(!REC)A.ativar(RECVIEWS[view])}
+};
+
 /* ============ telas ============ */
 const V={};
 const FUTURO=[['MUSIC OFFICE','Gestão da carreira (PALCO 360)'],['MUSIC BOOKING','Pedidos de orçamento'],['MUSIC LAB 360°','Produção musical'],['Afinador',''],['Metrônomo',''],['Editor multipista',''],['Separação de instrumentos',''],['Cifras',''],['Estúdio colaborativo',''],['Teleprompter',''],['Cenas e transmissões ao vivo',''],['Licenças e assinaturas','']];
@@ -377,18 +521,18 @@ V.inicio=()=>`<h2>O que vamos gravar?</h2>
 const TIT={audio:'Gravar áudio',video:'Gravar vídeo',av:'Gravar áudio e vídeo'};
 const recView=modo=>()=>`<h2>${TIT[modo]}</h2>
   <div class="rec-wrap"><div>
-    <div class="preview ${modo==='audio'?'audio':''}" id="pv">${modo==='audio'?'<span>Monitor de entrada</span>':'<span>Câmera desligada</span>'}</div>
+    <div class="pvwrap"><div class="preview ${modo==='audio'?'audio':''}" id="pv">${modo==='audio'?'<span>Monitor de entrada</span>':'<span>Câmera desligada</span>'}</div>
+      <div class="tp" id="tp" hidden onclick="A.tpRun()" aria-label="Teleprompter: toque para pausar ou continuar"><div class="fundo" id="tpF"></div><div class="guia"></div><div class="txt" id="tpTxt"></div></div></div>
     <div class="meter" aria-label="Nível de entrada"><div><span>E</span><i id="mL"><b></b></i></div><div><span>D</span><i id="mR"><b></b></i></div><div class="db" id="dbv">—</div></div>
-    <div class="info" id="fonteInfo">${modo==='video'?'Áudio: microfone padrão do celular.':'Fonte: <b>'+esc(cfg.audio.label||'padrão do sistema')+'</b>'}</div>
+    <div class="info" id="fonteInfo">Fonte: <b>${esc(cfg.audio.label||'padrão do sistema')}</b> · Perfil: <b>${esc(PERFIS[cfg.audio.perfil].n)}</b></div>
   </div><div class="card">
     <div class="timer" id="tm">0:00</div>
-    <button class="btn" id="ativar" style="width:100%;margin-top:12px" onclick="A.ativar('${modo}')">Ativando ${modo==='audio'?'microfone':'câmera e microfone'}…</button>
-    ${modo!=='audio'?`<button class="btn g" id="trocaCam" hidden style="width:100%;margin-top:8px" onclick="A.trocarCam('${modo}')">Trocar câmera (frontal / traseira)</button>`:''}
+    <button class="btn" id="ativar" style="width:100%;margin-top:8px" onclick="A.ativar('${modo}')">Ativando ${modo==='audio'?'microfone':'câmera e microfone'}…</button>
     <div class="erro" id="camErro" hidden></div>
     <button class="recbtn" id="recBtn" hidden onclick="A.rec('${modo}')" aria-label="Iniciar gravação">REC</button>
-    <p class="note" id="recNote">O app pede permissão de ${modo==='audio'?'microfone':'câmera e microfone'} só para gravar. Nada sai do aparelho.</p>
-    <p class="note">Para ouvir enquanto grava, use fone na saída de fone da mesa (retorno sem atraso). Ajuste o ganho na mesa até o pico ficar entre −12 e −6 dBFS.</p>
-    ${modo==='av'?'<p class="note">Este modo salva dois arquivos ligados: o vídeo (com áudio) e um WAV master da mesma fonte, para mixar ou trocar o áudio depois.</p>':''}
+    <p class="note" id="recNote" style="text-align:center;margin:4px 0 0"></p>
+    <div class="tools" role="toolbar" aria-label="Comandos">${FERR.filter(f=>modo!=='audio'||!f[3]).map(([k,n,ic])=>`<button class="tool" id="t_${k}" onclick="A.gav('${k}','${modo}')">${ic}<span>${n}</span></button>`).join('')}</div>
+    <div id="gavPanel"></div>
   </div></div>`;
 V['gravar-audio']=recView('audio');V['gravar-av']=recView('av');
 
@@ -458,7 +602,7 @@ function render(){
 function navegar(){
   let alvo=(location.hash||'#inicio').slice(1);if(alvo==='gravar-video'){alvo='gravar-av';history.replaceState(null,'','#gravar-av')}
   if(REC&&alvo!==view){history.replaceState(null,'','#'+view);modal(`<h3>Gravação em andamento</h3><p>Pare a gravação antes de sair desta tela.</p><div class="acts"><button class="btn" onclick="A.rec()">Parar e salvar</button><button class="btn g" onclick="A.fechar()">Continuar gravando</button></div>`);return}
-  if(RECVIEWS[view]&&alvo!==view)pararStream();
+  if(RECVIEWS[view]&&alvo!==view){pararStream();ferrParar()}
   view=alvo;render();window.scrollTo(0,0);
 }
 window.addEventListener('hashchange',navegar);
@@ -491,7 +635,11 @@ window.A={
       const ce=$('#camErro');if(ce)ce.hidden=true;const tc=$('#trocaCam');if(tc)tc.hidden=!vt;
       const as=at?at.getSettings():{},vs=vt?vt.getSettings():{};
       $('#fonteInfo').innerHTML=`Fonte de áudio: <b>${esc(at?at.label:'nenhuma')}</b><br>${at?`${as.sampleRate?(as.sampleRate/1000).toFixed(1)+' kHz · ':''}${as.channelCount?as.channelCount+' canal(is) · ':''}${procTxt(as)}`:''}${vt?`<br>Câmera: <b>${vs.width}×${vs.height}</b> a ${Math.round(vs.frameRate||0)} fps · formato ${esc(fmtDe(pickMime()))}`:''}`;
+      const pf=PERFIS[cfg.audio.perfil]||PERFIS.sopro,av=[];
+      if(at&&!pf.ns&&as.noiseSuppression)av.push('supressão de ruído');if(at&&as.autoGainControl&&!cfg.audio.agc)av.push('ganho automático');
+      $('#fonteInfo').innerHTML+=`<br>Perfil: <b>${esc(pf.n)}</b>`+(av.length?`<div class="aviso">O Android manteve ligado: ${av.join(' e ')}. Neste microfone o aparelho não deixa desligar pelo navegador. Para som 100% natural, use a mesa USB.</div>`:'');
       b.hidden=true;$('#recBtn').hidden=false;$('#recNote').textContent='Confira o nível e toque em REC.';
+      if(GAV==='afinador')tunerStart();if(TP.on)tpAplicar();ferrStatus();
     }catch(e){b.hidden=false;b.disabled=false;b.textContent='Tentar de novo';const ce=$('#camErro');
       const msg=e.name==='NotAllowedError'?'A permissão foi negada. Toque no cadeado ao lado do endereço (ou em ⋮ → Configurações do site), libere Câmera e Microfone e toque em Tentar de novo.':e.name==='NotFoundError'?'Nenhuma câmera ou microfone encontrado neste aparelho.':e.name==='NotReadableError'?'A câmera está sendo usada por outro app. Feche o outro app (ou a câmera do sistema) e toque em Tentar de novo.':'Não foi possível abrir a câmera.';
       if(ce){ce.hidden=false;ce.innerHTML=esc(msg)+'<br><small class="note">Código técnico: '+esc(e.name+(e.message?' — '+e.message:''))+'</small>'}else toast(msg)}
@@ -579,6 +727,7 @@ async function gerarRelatorio(){
 }
 
 /* ============ início ============ */
+Object.assign(A,A_F2);
 $('#modal').addEventListener('click',e=>{if(e.target.id==='modal'&&!REC)fechar()});
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 view=(location.hash||'#inicio').slice(1);if(!V[view])view='inicio';
